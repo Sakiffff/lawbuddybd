@@ -124,7 +124,8 @@ def main():
     print("already done", len(recs) - len(todo), flush=True)
     with ProcessPoolExecutor(args.workers) as ex, open(out_path, "a") as f, open(done_path, "a") as d:
         for n, rec in enumerate(ex.map(fetch_text, todo, chunksize=4), 1):
-            d.write(rec["source_key"] + "\n"); d.flush()
+            if not rec.get("error"):  # a failed download is tried again on the next run
+                d.write(rec["source_key"] + "\n"); d.flush()
             if rec["chunks"]:  # scanned or unreadable documents have nothing to search
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n"); f.flush(); kept += 1
             else:
