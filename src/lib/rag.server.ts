@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { generateEmbeddings, streamResponse } from "@lovable.dev/ai-gateway";
+import { generateEmbeddings, RateLimitError, streamResponse } from "@lovable.dev/ai-gateway";
 import type { Database } from "@/integrations/supabase/types";
 import type { CaseSource } from "./chat-types";
 
@@ -73,12 +73,24 @@ export async function planSearch(turns: Turn[], signal: AbortSignal): Promise<st
   }
 }
 
+/** Embeds the queries, waiting briefly when the library loader is using up the embedding allowance. */
+async function embedQueries(queries: string[]) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await generateEmbeddings({ model: EMBED_MODEL, input: queries });
+    } catch (e) {
+      if (!(e instanceof RateLimitError) || attempt >= 8) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+
 export type Retrieved = { sources: CaseSource[]; context: string };
 
 /** Finds the passages closest in meaning to the queries and groups them by judgment. */
 export async function retrieve(queries: string[]): Promise<Retrieved> {
   if (queries.length === 0) return { sources: [], context: "" };
-  const emb = await generateEmbeddings({ model: EMBED_MODEL, input: queries });
+  const emb = await embedQueries(queries);
   const db = publicDb();
   const results = await Promise.all(
     emb.data.map((d) =>

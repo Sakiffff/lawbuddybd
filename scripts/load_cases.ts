@@ -18,7 +18,8 @@ const source = process.argv[3] ?? "scob";
 const db = createClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!, {
   auth: { persistSession: false },
 });
-const BATCH = 24;
+const BATCH = Number(process.env["LOAD_BATCH"] ?? 24);
+const WORKERS = Number(process.env["LOAD_WORKERS"] ?? 3);
 
 function split(text: string, size = 1800): string[] {
   const out: string[] = [];
@@ -110,5 +111,5 @@ async function worker() {
     }
   }
 }
-await Promise.all([worker(), worker(), worker()]);
+await Promise.all(Array.from({ length: WORKERS }, () => worker()));
 console.log("LOAD DONE", { total: recs.length, failed });
