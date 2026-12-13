@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## LawBuddy architecture
+- Chat goes through `POST /api/chat` (src/routes/api/chat.ts), which streams newline-delimited JSON events typed in src/lib/chat-types.ts; the client in src/components/chat reads that stream. Why: answers take long, so status, sources and text must arrive progressively.
+- Retrieval lives in src/lib/rag.server.ts: plan English search queries with the chat model, embed them, call the `match_case_chunks` database function, then answer with numbered sources. Why: lawyers write fact patterns in English or Bangla while judgments are mostly English.
+- Judgments are data, not code: `cases` (one row per judgment) and `case_chunks` (passages with `halfvec(3072)` embeddings) are publicly readable and written only by the loader. Embed stored passages and queries with the same embedding model and native size.
+- New sources are added offline: a scraper under scripts/ writes JSON lines (same shape as scripts/scrape_scob.py output) to /tmp, then `bun scripts/load_cases.ts <file> <source>` embeds and inserts them; it is safe to re-run. Why: scraping and PDF reading cannot run in the app's server runtime.
