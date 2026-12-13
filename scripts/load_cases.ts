@@ -2,7 +2,7 @@
 // Run from the project root: bun scripts/load_cases.ts /tmp/scob/cases.jsonl
 // Safe to re-run: judgments that already have passages are skipped.
 import { createClient } from "@supabase/supabase-js";
-import { generateEmbeddings } from "@lovable.dev/ai-gateway";
+import { generateEmbeddings, PaymentRequiredError } from "@lovable.dev/ai-gateway";
 import { readFileSync } from "node:fs";
 
 type Rec = {
@@ -40,6 +40,11 @@ async function embed(inputs: string[]): Promise<number[][]> {
       const res = await generateEmbeddings({ model: "google/gemini-embedding-2", input: inputs });
       return res.data.map((d) => d.embedding as number[]);
     } catch (e) {
+      if (e instanceof PaymentRequiredError) {
+        // No credits left: retrying cannot help, so stop the whole run (partly loaded judgments are redone next time).
+        console.log("STOPPED: out of AI credits");
+        process.exit(2);
+      }
       if (attempt >= 8) throw e;
       await new Promise((r) => setTimeout(r, Math.min(6000 * (attempt + 1), 40000)));
     }
