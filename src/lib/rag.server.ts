@@ -85,11 +85,12 @@ async function embedQueries(queries: string[]) {
   }
 }
 
-export type Retrieved = { sources: CaseSource[]; context: string };
+export type Retrieved = { sources: CaseSource[]; context: string; excerpts: string[] };
+type Hit = { chunk_id: number; case_id: string; kind: string; page: number | null; content: string; similarity: number };
 
 /** Finds the passages closest in meaning to the queries and groups them by judgment. */
 export async function retrieve(queries: string[]): Promise<Retrieved> {
-  if (queries.length === 0) return { sources: [], context: "" };
+  if (queries.length === 0) return { sources: [], context: "", excerpts: [] };
   const emb = await embedQueries(queries);
   const db = publicDb();
   const results = await Promise.all(
@@ -97,7 +98,6 @@ export async function retrieve(queries: string[]): Promise<Retrieved> {
       db.rpc("match_case_chunks", { query_embedding: JSON.stringify(d.embedding), match_count: PER_QUERY }),
     ),
   );
-  type Hit = { chunk_id: number; case_id: string; kind: string; page: number | null; content: string; similarity: number };
   const best = new Map<number, Hit>();
   for (const r of results) {
     if (r.error) throw new Error(`Case search failed: ${r.error.message}`);
@@ -106,10 +106,15 @@ export async function retrieve(queries: string[]): Promise<Retrieved> {
       if (!prev || h.similarity > prev.similarity) best.set(h.chunk_id, h);
     }
   }
-  const hits = [...best.values()].sort((a, b) => b.similarity - a.similarity).slice(0, MAX_PASSAGES);
+  return group(db, [...best.values()]);
+}
+
+/** Groups the best passages by judgment and numbers the judgments as sources. */
+async function group(db: ReturnType<typeof publicDb>, found: Hit[]): Promise<Retrieved> {
+  const hits = found.sort((a, b) => b.similarity - a.similarity).slice(0, MAX_PASSAGES);
   const caseIds: string[] = [];
   for (const h of hits) if (!caseIds.includes(h.case_id) && caseIds.length < MAX_CASES) caseIds.push(h.case_id);
-  if (caseIds.length === 0) return { sources: [], context: "" };
+  if (caseIds.length === 0) return { sources: [], context: "", excerpts: [] };
 
   const { data: cases, error } = await db
     .from("cases")
@@ -119,6 +124,7 @@ export async function retrieve(queries: string[]): Promise<Retrieved> {
 
   const sources: CaseSource[] = [];
   const blocks: string[] = [];
+  const excerpts: string[] = [];
   caseIds.forEach((id) => {
     const c = cases?.find((x) => x.id === id);
     if (!c) return;
@@ -127,6 +133,8 @@ export async function retrieve(queries: string[]): Promise<Retrieved> {
       n, title: c.title, citation: c.citation, court: c.court, year: c.year, judge: c.judge,
       url: c.document_url ?? c.source_url,
     });
+    const top = hits.find((h) => h.case_id === id);
+    excerpts.push(top ? `${top.page ? `p. ${top.page}: ` : ""}${top.content.replace(/\s+/g, " ").slice(0, 420)}…` : "");
     const passages = hits
       .filter((h) => h.case_id === id)
       .map((h) => `${h.kind === "headnote" ? "(headnote)" : `(page ${h.page ?? "?"})`} ${h.content}`)
@@ -140,7 +148,33 @@ export async function retrieve(queries: string[]): Promise<Retrieved> {
       ].filter(Boolean).join("\n"),
     );
   });
-  return { sources, context: blocks.join("\n\n==========\n\n") };
+  return { sources, context: blocks.join("\n\n==========\n\n"), excerpts };
+}
+
+/** Key-word search of the library: needs no AI service, so it still works when that is unavailable. */
+export async function keywordRetrieve(question: string): Promise<Retrieved> {
+  const db = publicDb();
+  const { data, error } = await db.rpc("search_case_chunks", { query: question.slice(0, 2000), match_count: 30 });
+  if (error) throw new Error(`Key-word search failed: ${error.message}`);
+  return group(db, (data ?? []) as Hit[]);
+}
+
+/** The reply shown when the AI service cannot write an answer: the closest judgments with one passage each. */
+export function plainListing(question: string, found: Retrieved): string {
+  const bn = /[\u0980-\u09FF]/.test(question);
+  if (found.sources.length === 0) {
+    return bn
+      ? "এই মুহূর্তে এআই বিশ্লেষণ পাওয়া যাচ্ছে না, এবং শব্দ মিলিয়ে লাইব্রেরিতে কাছাকাছি কোনো রায় পাওয়া যায়নি। অনুগ্রহ করে ঘটনাটি ইংরেজিতে মূল শব্দসহ (অপরাধ, ধারা, আইন) লিখে আবার চেষ্টা করুন।"
+      : "The AI analysis is unavailable at the moment, and a key-word search of the library found nothing close. Try again with the main terms spelled out (offence, section, statute).";
+  }
+  const intro = bn
+    ? "এই মুহূর্তে এআই বিশ্লেষণ পাওয়া যাচ্ছে না, তাই আপনার প্রশ্নের শব্দের সাথে সবচেয়ে বেশি মেলে এমন রায়গুলো নিচে দেওয়া হলো। প্রতিটি রায় খুলে প্রাসঙ্গিকতা যাচাই করুন।"
+    : "The AI analysis is unavailable at the moment, so here are the judgments in the library that match your wording most closely. Open each one to check how far it fits your client's facts.";
+  const items = found.sources.map((s, i) => {
+    const meta = [s.citation, s.court, s.year].filter(Boolean).join(" · ");
+    return `**[${s.n}] ${s.title}**${meta ? `\n${meta}` : ""}\n\n> ${found.excerpts[i] ?? ""}`;
+  });
+  return `${intro}\n\n${items.join("\n\n")}`;
 }
 
 const ANSWER_INSTRUCTIONS = `You are LawBuddy, a legal research assistant for practising lawyers in Bangladesh. You work only with the law of Bangladesh.

@@ -23,6 +23,7 @@ export type Database = {
           id: number
           kind: string
           page: number | null
+          tsv: unknown
         }
         ComputedFields: never
         Insert: {
@@ -33,6 +34,7 @@ export type Database = {
           id?: never
           kind?: string
           page?: number | null
+          tsv?: never
         }
         Update: {
           case_id?: string
@@ -42,6 +44,7 @@ export type Database = {
           id?: never
           kind?: string
           page?: number | null
+          tsv?: never
         }
         Relationships: [
           {
@@ -112,6 +115,17 @@ export type Database = {
     Functions: {
       match_case_chunks: {
         Args: { match_count?: number; query_embedding: string }
+        Returns: {
+          case_id: string
+          chunk_id: number
+          content: string
+          kind: string
+          page: number
+          similarity: number
+        }[]
+      }
+      search_case_chunks: {
+        Args: { match_count?: number; query: string }
         Returns: {
           case_id: string
           chunk_id: number

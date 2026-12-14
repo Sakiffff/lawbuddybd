@@ -8,6 +8,27 @@
       "when": 1797149510900,
       "tag": "0000_create_case_library",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797237355988,
+      "tag": "0001_add_keyword_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797237705899,
+      "tag": "0002_faster_keyword_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797237743952,
+      "tag": "0003_keyword_search_rare_word_ranking",
+      "breakpoints": true
     }
   ]
 }
