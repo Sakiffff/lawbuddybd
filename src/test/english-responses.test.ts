@@ -11,7 +11,10 @@ describe("English-only assistant", () => {
     expect(text).not.toMatch(/[\u0980-\u09FF]/);
   });
   it("instructs the existing model to answer in English regardless of input language", async () => {
-    vi.mocked(streamResponse).mockResolvedValue((async function* () {})() as Awaited<ReturnType<typeof streamResponse>>);
+    vi.mocked(streamResponse).mockResolvedValue({
+      async *[Symbol.asyncIterator]() {},
+      toResponse: () => new Response(),
+    });
     for await (const _piece of answer([{ role: "user", content: "মামলা দেখান" }], "", new AbortController().signal)) {}
     expect(streamResponse).toHaveBeenCalledWith(expect.objectContaining({
       model: "openai/gpt-6-astra",
