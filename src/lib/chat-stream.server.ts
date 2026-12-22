@@ -23,9 +23,7 @@ export async function* chatEvents(turns: Turn[], signal: AbortSignal): AsyncGene
     if (signal.aborted) return;
     console.error("chat failed", e instanceof GatewayError ? { code: e.code, ids: e.ids } : e);
     if (wrote) {
-      yield { t: "delta", v: /[\u0980-\u09FF]/.test(question)
-        ? "\n\nউত্তরটি অসম্পূর্ণ। নিচের মূল রায়গুলো খুলে তথ্য যাচাই করুন।"
-        : "\n\nThis answer was interrupted and is incomplete. Check the original judgments below before relying on it." };
+      yield { t: "delta", v: "\n\nThis answer was interrupted and is incomplete. Check the original judgments below before relying on it." };
     } else {
       try {
         if (!found?.sources.length) found = await keywordRetrieve(question);
@@ -33,9 +31,7 @@ export async function* chatEvents(turns: Turn[], signal: AbortSignal): AsyncGene
         yield { t: "delta", v: plainListing(question, found) };
       } catch (searchError) {
         console.error("judgment fallback failed", searchError);
-        yield { t: "error", v: /[\u0980-\u09FF]/.test(question)
-          ? "এই মুহূর্তে রায়ের লাইব্রেরিতে অনুসন্ধান সম্পূর্ণ করা যায়নি। আপনার প্রশ্নটি রেখে আবার পাঠান।"
-          : "The judgment library search could not finish. Keep your question and send it again." };
+        yield { t: "error", v: "The judgment library search could not finish. Keep your question and send it again." };
         return;
       }
     }

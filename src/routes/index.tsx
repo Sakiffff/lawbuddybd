@@ -3,7 +3,7 @@ import { Chat } from "@/components/chat/chat";
 
 const title = "LawBuddy — AI case research for Bangladesh lawyers";
 const description =
-  "Describe your client's situation in English or Bangla. LawBuddy finds similar Bangladesh Supreme Court judgments and the arguments that worked.";
+  "Describe your client's situation in English. LawBuddy finds similar Bangladesh Supreme Court judgments and the arguments that worked.";
 
 export const Route = createFileRoute("/")({
   head: () => ({

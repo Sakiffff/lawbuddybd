@@ -6,9 +6,9 @@ import type { CaseSource, ChatMessage, ChatStreamEvent } from "@/lib/chat-types"
 
 const SUGGESTIONS = [
   "My client stabbed a man during a sudden quarrel and he died two days later. Show similar cases where murder was reduced to culpable homicide or the sentence was reduced.",
-  "আমার মক্কেলের বিরুদ্ধে ইয়াবা রাখার অভিযোগ, কিন্তু জব্দ তালিকার সাক্ষীরা পুলিশের কথা সমর্থন করেনি। খালাস পাওয়ার মতো অনুরূপ মামলা দেখান।",
+  "My client is accused of possessing yaba, but the seizure witnesses did not support the police account. Show similar cases that resulted in acquittal.",
   "Death sentence confirmed by the High Court Division. What grounds have persuaded the Appellate Division to commute death to life imprisonment?",
-  "চেক ডিজঅনার মামলায় (ধারা ১৩৮) আসামিপক্ষে কী কী যুক্তি আদালত গ্রহণ করেছে?",
+  "What defence arguments have courts accepted in cheque dishonour cases under section 138?",
 ];
 
 function Mark({ className = "" }: { className?: string }) {
@@ -163,11 +163,11 @@ function Composer({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         aria-label="Message LawBuddy"
-        placeholder="Describe your client's situation… / আপনার মক্কেলের ঘটনাটি লিখুন…"
+        placeholder="Describe your client's situation…"
         className="block max-h-[220px] w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-[0.975rem] leading-relaxed text-foreground outline-hidden placeholder:text-muted-foreground"
       />
       <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-0.5">
-        <span className="truncate text-xs text-muted-foreground">English · বাংলা</span>
+        <span className="truncate text-xs text-muted-foreground">Bangladesh case research</span>
         <button
           type="submit"
           disabled={!busy && value.trim().length === 0}
@@ -305,7 +305,7 @@ export function Chat() {
             What are you arguing today?
           </h1>
           <p className="mt-3 text-center font-display text-xl text-muted-foreground sm:text-2xl">
-            আজ কোন মামলা নিয়ে কাজ করছেন?
+            Find similar judgments and the arguments that worked.
           </p>
           <div className="mt-9">
             <Composer value={input} onChange={setInput} onSubmit={() => void send(input)} onStop={stop} busy={busy} />

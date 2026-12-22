@@ -48,4 +48,9 @@ describe("Chat recovery", () => {
     vi.mocked(keywordRetrieve).mockRejectedValue(new Error("search failed"));
     expect((await collect()).at(-1)).toEqual({ t: "error", v: "The judgment library search could not finish. Keep your question and send it again." });
   });
+  it("keeps recovery messages in English even when the question is in Bangla", async () => {
+    vi.mocked(planSearch).mockRejectedValue(new Error("payment_required"));
+    vi.mocked(keywordRetrieve).mockRejectedValue(new Error("search failed"));
+    expect((await collect("মামলা দেখান")).at(-1)).toEqual({ t: "error", v: "The judgment library search could not finish. Keep your question and send it again." });
+  });
 });

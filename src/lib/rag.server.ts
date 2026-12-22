@@ -179,15 +179,10 @@ export async function keywordRetrieve(question: string): Promise<Retrieved> {
 
 /** The reply shown when the AI service cannot write an answer: the closest judgments with one passage each. */
 export function plainListing(question: string, found: Retrieved): string {
-  const bn = /[\u0980-\u09FF]/.test(question);
   if (found.sources.length === 0) {
-    return bn
-      ? "এই মুহূর্তে এআই বিশ্লেষণ পাওয়া যাচ্ছে না, এবং শব্দ মিলিয়ে লাইব্রেরিতে কাছাকাছি কোনো রায় পাওয়া যায়নি। অনুগ্রহ করে ঘটনাটি ইংরেজিতে মূল শব্দসহ (অপরাধ, ধারা, আইন) লিখে আবার চেষ্টা করুন।"
-      : "The AI analysis is unavailable at the moment, and a key-word search of the library found nothing close. Try again with the main terms spelled out (offence, section, statute).";
+    return "The AI analysis is unavailable at the moment, and a key-word search of the library found nothing close. Try again in English with the main terms spelled out (offence, section, statute).";
   }
-  const intro = bn
-    ? "এই মুহূর্তে এআই বিশ্লেষণ পাওয়া যাচ্ছে না, তাই আপনার প্রশ্নের শব্দের সাথে সবচেয়ে বেশি মেলে এমন রায়গুলো নিচে দেওয়া হলো। প্রতিটি রায় খুলে প্রাসঙ্গিকতা যাচাই করুন।"
-    : "The AI analysis is unavailable at the moment, so here are the judgments in the library that match your wording most closely. Open each one to check how far it fits your client's facts.";
+  const intro = "The AI analysis is unavailable at the moment, so here are the judgments in the library that match your wording most closely. Open each one to check how far it fits your client's facts.";
   const items = found.sources.map((s, i) => {
     const meta = [s.citation, s.court, s.year].filter(Boolean).join(" · ");
     const excerpt = found.excerpts[i];
@@ -198,7 +193,7 @@ export function plainListing(question: string, found: Retrieved): string {
 
 const ANSWER_INSTRUCTIONS = `You are LawBuddy, a legal research assistant for practising lawyers in Bangladesh. You work only with the law of Bangladesh.
 
-Language: reply in the language of the lawyer's latest message — Bangla if they wrote in Bangla (Bengali script), English if they wrote in English. Keep case names, citations and statute names in their original form.
+Language: always reply in English, regardless of the language of the lawyer's message. Explain Bangla passages in English rather than quoting Bengali script. Preserve accurate case names, citations and statute names; use their English form where supplied and never invent a translation of a citation.
 
 Grounding:
 - Each turn you receive "Judgments from the LawBuddy library": passages from reported Bangladesh Supreme Court judgments, numbered [1], [2]…
