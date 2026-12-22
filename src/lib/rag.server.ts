@@ -155,7 +155,25 @@ async function group(db: ReturnType<typeof publicDb>, found: Hit[]): Promise<Ret
 export async function keywordRetrieve(question: string): Promise<Retrieved> {
   const db = publicDb();
   const { data, error } = await db.rpc("search_case_chunks", { query: question.slice(0, 2000), match_count: 30 });
-  if (error) throw new Error(`Key-word search failed: ${error.message}`);
+  if (error) {
+    console.error("Passage search failed; searching judgment metadata", { code: error.code, message: error.message });
+    // The smaller judgments table provides an independent recovery if passage ranking fails.
+    const terms = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])]
+      .filter((term) => term.length >= 4 && !/^(client|show|similar|cases|case|judgment|judgments|please|with|that|this|have|from|what|where|which|been|were|their|against|court|আদালত|মামলা|আমার|মক্কেলের)$/.test(term))
+      .slice(0, 8);
+    if (!terms.length) throw new Error(`Key-word search failed: ${error.message}`);
+    const { data: cases, error: lookupError } = await db.from("cases")
+      .select("id,title,citation,court,year,judge,key_ratio,document_url,source_url")
+      .or(terms.flatMap((term) => ["title", "keywords", "key_ratio"].map((field) => `${field}.ilike.%${term}%`)).join(","))
+      .order("id").limit(MAX_CASES);
+    if (lookupError) throw new Error(`Judgment search failed: ${lookupError.message}`);
+    return {
+      sources: (cases ?? []).map((c, i) => ({ n: i + 1, title: c.title, citation: c.citation, court: c.court,
+        year: c.year, judge: c.judge, url: c.document_url ?? c.source_url })),
+      excerpts: (cases ?? []).map((c) => c.key_ratio?.slice(0, 420) ?? ""),
+      context: "",
+    };
+  }
   return group(db, (data ?? []) as Hit[]);
 }
 
@@ -172,7 +190,8 @@ export function plainListing(question: string, found: Retrieved): string {
     : "The AI analysis is unavailable at the moment, so here are the judgments in the library that match your wording most closely. Open each one to check how far it fits your client's facts.";
   const items = found.sources.map((s, i) => {
     const meta = [s.citation, s.court, s.year].filter(Boolean).join(" · ");
-    return `**[${s.n}] ${s.title}**${meta ? `\n${meta}` : ""}\n\n> ${found.excerpts[i] ?? ""}`;
+    const excerpt = found.excerpts[i];
+    return `**[${s.n}] ${s.title}**${meta ? `\n${meta}` : ""}${excerpt ? `\n\n> ${excerpt}` : ""}`;
   });
   return `${intro}\n\n${items.join("\n\n")}`;
 }
